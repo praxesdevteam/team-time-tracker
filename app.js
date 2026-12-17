@@ -257,7 +257,7 @@
     $("savingTo").textContent = cloudOn() ? "Saving to the log workbook" + (logFile ? " (" + logFile.name + ")" : "") : "Saving inside this workbook";
     $("signInBtn2").hidden = !needSignIn;
     renderLog();
-    $("diag").textContent = "Clicks seen " + diag.events + (diag.timeouts ? " · delays " + diag.timeouts : "") + " · version 24";
+    $("diag").textContent = "Clicks seen " + diag.events + (diag.timeouts ? " · delays " + diag.timeouts : "") + " · version 25";
   }
 
 
@@ -591,8 +591,36 @@
     return all;
   }
 
+  // log workbook: TT_ record tabs visible and tidy, TT_Info readable
+  async function tidyLogWorkbook() {
+    await Excel.run(async ctx => {
+      const wss = ctx.workbook.worksheets; wss.load("items/name"); await ctx.sync();
+      for (const ws of wss.items) {
+        const n = ws.name;
+        if (n === "TT_Info") {
+          const a = ws.getRange("A:A"); a.format.columnWidth = 520; a.format.wrapText = true; a.format.verticalAlignment = "Top";
+          ws.getRange("A1:A30").format.font.name = "Calibri"; ws.getRange("A1:A30").format.font.size = 11;
+          const t = ws.getRange("A1").format.font; t.size = 14; t.bold = true; t.color = "#1F4E79";
+          ws.getRange("A3").format.font.bold = true;
+          continue;
+        }
+        const hdr = n.startsWith("TT_Log_") ? LOG_HDR : n.startsWith("TT_Items_") ? ITEM_HDR : null;
+        if (!hdr) continue;
+        ws.visibility = Excel.SheetVisibility.visible;
+        const cols = ws.getRangeByIndexes(0, 0, 1, hdr.length).getEntireColumn();
+        cols.format.columnWidth = 95; cols.format.font.name = "Calibri"; cols.format.font.size = 11;
+        cols.format.horizontalAlignment = "Left";
+        const h = ws.getRangeByIndexes(0, 0, 1, hdr.length);
+        h.format.fill.color = "#1F4E79"; h.format.font.bold = true; h.format.font.color = "#FFFFFF";
+        ws.freezePanes.freezeRows(1);
+      }
+      await ctx.sync();
+    });
+  }
+
   async function writeReportSheet() {
     $("repOut").innerHTML = "<p class='muted'>Building the report…</p>";
+    if (mode === "log") { try { await tidyLogWorkbook(); } catch (e) { /* looks only */ } }
     const R = await getReport();
     const { logs } = await readAll();
     const cases = PTT.buildCases(logs);
@@ -981,6 +1009,7 @@
         $("tabTrack").hidden = true; $("viewTrack").hidden = true; $("viewReport").hidden = false; $("tabReport").className = "tab sel";
         $("logBox").hidden = true; $("reportElsewhere").hidden = true; $("reportHere").hidden = false;
         $("modeNote").hidden = false;
+        tidyLogWorkbook().catch(() => {});
         return;
       }
       logLink = docGet("ptt_logLink") || "";

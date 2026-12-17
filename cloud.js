@@ -101,13 +101,34 @@
   const sheetPath = (f, name) => wb(f) + "/worksheets('" + encodeURIComponent(name.replace(/'/g, "''")) + "')";
   const colLetter = n => { let x = ""; while (n > 0) { const m = (n - 1) % 26; x = String.fromCharCode(65 + m) + x; n = Math.floor((n - 1) / 26); } return x; };
 
-  async function ensureSheet(f, name, hdr, hidden) {
-    try { await graph("GET", sheetPath(f, name) + "?$select=name"); return false; }
-    catch (e) {
+  // tidy look for a tab: navy header, Calibri, even column widths, top row frozen (never stops a save)
+  async function styleSheet(f, name, cols) {
+    const last = colLetter(cols), p = sheetPath(f, name);
+    const tries = [
+      ["PATCH", p + "/range(address='A:" + last + "')/format", { columnWidth: 95, horizontalAlignment: "Left" }],
+      ["PATCH", p + "/range(address='A:" + last + "')/format/font", { name: "Calibri", size: 11 }],
+      ["PATCH", p + "/range(address='A1:" + last + "1')/format/fill", { color: "#1F4E79" }],
+      ["PATCH", p + "/range(address='A1:" + last + "1')/format/font", { name: "Calibri", size: 11, bold: true, color: "#FFFFFF" }],
+      ["POST", p + "/freezePanes/freezeRows", { count: 1 }]
+    ];
+    for (const t of tries) { try { await graph(t[0], t[1], t[2]); } catch (e) { /* looks only */ } }
+  }
+
+  // make sure a tab exists and is visible
+  async function ensureSheet(f, name, hdr) {
+    try {
+      const ws = await graph("GET", sheetPath(f, name) + "?$select=name,visibility");
+      if (ws && ws.visibility && ws.visibility !== "Visible") {
+        try { await graph("PATCH", sheetPath(f, name), { visibility: "Visible" }); } catch (e) { /* ignore */ }
+      }
+      return false;
+    } catch (e) {
       if (e.status !== 404) throw e;
       await graph("POST", wb(f) + "/worksheets/add", { name });
-      if (hdr) await graph("PATCH", sheetPath(f, name) + "/range(address='A1:" + colLetter(hdr.length) + "1')", { values: [hdr] });
-      if (hidden) await graph("PATCH", sheetPath(f, name), { visibility: "Hidden" });
+      if (hdr) {
+        await graph("PATCH", sheetPath(f, name) + "/range(address='A1:" + colLetter(hdr.length) + "1')", { values: [hdr] });
+        await styleSheet(f, name, hdr.length);
+      }
       return true;
     }
   }
@@ -115,7 +136,7 @@
   // add rows under whatever is already on the sheet
   async function appendRows(f, name, hdr, fmt, rows) {
     if (!rows.length) return;
-    await ensureSheet(f, name, hdr, true);
+    await ensureSheet(f, name, hdr);
     const u = await graph("GET", sheetPath(f, name) + "/usedRange(valuesOnly=true)?$select=address,rowCount,rowIndex");
     const next = (u && u.rowCount ? u.rowIndex + u.rowCount : 1) + 1;     // 1-based Excel row
     const w = hdr.length;
@@ -126,12 +147,20 @@
 
   // first-time setup of the log workbook: an info tab, and the list of tracker sheets for the case tabs
   async function writeInfo(f, trackerSheets) {
-    await ensureSheet(f, "TT_Info", null, false);
+    await ensureSheet(f, "TT_Info", null);
     const rows = [["Team Time Tracker log workbook"],
                   ["Time records are saved here automatically. Open Time Tracker in this workbook to create reports. Please do not edit the TT_ tabs."],
                   ["Tracker sheets:"], ...trackerSheets.map(s => [s])];
     while (rows.length < 30) rows.push([""]);
     await graph("PATCH", sheetPath(f, "TT_Info") + "/range(address='A1:A30')", { values: rows.slice(0, 30) });
+    const p = sheetPath(f, "TT_Info");
+    const tries = [
+      ["PATCH", p + "/range(address='A:A')/format", { columnWidth: 520, wrapText: true, verticalAlignment: "Top" }],
+      ["PATCH", p + "/range(address='A1:A30')/format/font", { name: "Calibri", size: 11 }],
+      ["PATCH", p + "/range(address='A1')/format/font", { name: "Calibri", size: 14, bold: true, color: "#1F4E79" }],
+      ["PATCH", p + "/range(address='A3')/format/font", { name: "Calibri", size: 11, bold: true }]
+    ];
+    for (const t of tries) { try { await graph(t[0], t[1], t[2]); } catch (e) { /* looks only */ } }
   }
 
   root.PTTCloud = { ready, getToken, resolveLink, appendRows, writeInfo, signedIn: () => !!token && Date.now() < tokenExp };
