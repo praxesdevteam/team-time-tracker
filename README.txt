@@ -1,33 +1,37 @@
-TEAM TIME TRACKER - SETUP (no admin rights needed)
+TEAM TIME TRACKER
 
-STEP 1 - Put the files online (free, about 10 minutes)
-  1. Make a free account at github.com
-  2. Click "+" (top right) > New repository
-     Name: team-time-tracker    Public    > Create repository
-  3. Click "uploading an existing file" and drag in EVERYTHING from this folder
-     (including the "assets" folder). Click "Commit changes".
-  4. Settings > Pages > Branch: main, folder: / (root) > Save
-     Wait 1-2 minutes. Your address will be:
-     https://zarin-d.github.io/team-time-tracker/
+An Excel Online add-in that records time spent per row (File ID) in a shared
+tracker workbook, and builds time reports.
 
-STEP 2 - Fix the manifest
-  Open manifest.xml in Notepad > Edit > Replace
-  Replace  zarin-d  with your real GitHub user name > Replace All > Save
+ADDRESS
+  https://praxesdevteam.github.io/team-time-tracker/
 
-STEP 3 - Add it to Excel Online (test on the EXPERIMENT copy first)
-  1. Open the experiment workbook in Excel Online
-  2. Home > Add-ins > More Add-ins > My Add-ins
-  3. Click "Upload My Add-in" > choose manifest.xml > Upload
-     (If there is no "Upload My Add-in" option, your company has blocked it
-      and an admin will need to install it instead.)
-  4. Click "Time Tracker" on the Home tab, type your name, click Start.
-
-Each team member does Step 3 once (they can use the same manifest.xml file).
+INSTALL (each team member, once)
+  1. Open the tracker workbook in Excel Online.
+  2. Home > Add-ins > More Add-ins > My Add-ins > Upload My Add-in.
+  3. Choose manifest.xml > Upload.
+  4. Open Time Tracker from the Home tab and type your initials.
 
 WHERE THE DATA GOES
-  Hidden sheets inside the workbook: TT_Log_<name> and TT_Items_<name>.
-  Nothing leaves the workbook. Only File IDs and times are saved.
-  Report tab > "Full report to a sheet" creates a TT_Report sheet.
+  Time records are saved to a separate "Time Tracking Log" workbook in
+  SharePoint/OneDrive, using each person's Microsoft 365 sign-in.
+  The link to that workbook is stored inside the tracker workbook,
+  not on GitHub.
+  Only File IDs, initials, activities and times are saved. The tool does
+  not read or copy any other cell contents.
 
-CHANGING ACTIVITIES OR COUNTS
-  Edit config.js (column letters), then upload it to GitHub again.
+REPORTS
+  Open the Time Tracking Log workbook > Time Tracker > Report tab >
+  Create full report.
+
+FILES
+  manifest.xml          Add-in definition (uploaded into Excel)
+  taskpane.html         The side panel
+  app.js, core.js       Tracking and reports
+  cloud.js, auth.html   Microsoft 365 sign-in and saving to the log workbook
+  config.js             Settings: column groups, activities, time limits
+  msal-browser.min.js   Microsoft sign-in library (MIT licence)
+  commands.html, assets Add-in button and icons
+
+CHANGING SETTINGS
+  Edit config.js, upload it here, and wait about 10 minutes.
