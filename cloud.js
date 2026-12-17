@@ -55,7 +55,7 @@
       try {
         const c = await naaClient();
         try { r = await c.acquireTokenSilent({ scopes: SCOPES }); }
-        catch (e) { if (interactive) r = await c.acquireTokenPopup({ scopes: SCOPES }); }
+        catch (e) { r = null; }       // no pop-up here: the sign-in window below handles it
       } catch (e) {
         naaBroken = true;              // not set up for this app: use the sign-in window from now on
       }

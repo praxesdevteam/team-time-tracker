@@ -257,7 +257,7 @@
     $("savingTo").textContent = cloudOn() ? "Saving to the log workbook" + (logFile ? " (" + logFile.name + ")" : "") : "Saving inside this workbook";
     $("signInBtn2").hidden = !needSignIn;
     renderLog();
-    $("diag").textContent = "Clicks seen " + diag.events + (diag.timeouts ? " · delays " + diag.timeouts : "") + " · version 23";
+    $("diag").textContent = "Clicks seen " + diag.events + (diag.timeouts ? " · delays " + diag.timeouts : "") + " · version 24";
   }
 
 
