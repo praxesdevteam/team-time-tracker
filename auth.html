@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sign in – Team Time Tracker</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-<script src="lib/msal-browser.min.js"></script>
+<script src="msal-browser.min.js"></script>
 <script src="config.js?v=23"></script>
 <style>body{font:14px "Segoe UI",system-ui,sans-serif;color:#1b1f24;margin:24px}</style>
 </head>
@@ -13,26 +13,39 @@
 <p id="msg">Signing in…</p>
 <script>
 (function () {
-  var c = window.PTT_CONFIG.cloud, scopes = ["Files.ReadWrite.All", "User.Read"];
+  var msgEl = document.getElementById("msg"), done = false;
+  function show(t) { msgEl.textContent = t; }
   function send(o) {
+    done = true;
+    if (o.error) show("Sign-in problem: " + o.error);
     try { Office.context.ui.messageParent(JSON.stringify(o)); }
-    catch (e) { document.getElementById("msg").textContent = "Signed in. You can close this window."; }
+    catch (e) { if (!o.error) show("Signed in. You can close this window."); }
   }
-  var pca = new msal.PublicClientApplication({
-    auth: { clientId: c.clientId, authority: "https://login.microsoftonline.com/" + c.tenantId,
-            redirectUri: location.origin + location.pathname },
-    cache: { cacheLocation: "localStorage" }
-  });
-  Office.onReady(function () {
+  if (!window.msal) { show("Sign-in problem: the file msal-browser.min.js is missing on GitHub. Please upload that file."); return; }
+  if (!window.PTT_CONFIG) { show("Sign-in problem: config.js could not be loaded."); return; }
+  var c = window.PTT_CONFIG.cloud, scopes = ["Files.ReadWrite.All", "User.Read"], pca;
+  try {
+    pca = new msal.PublicClientApplication({
+      auth: { clientId: c.clientId, authority: "https://login.microsoftonline.com/" + c.tenantId,
+              redirectUri: location.origin + location.pathname },
+      cache: { cacheLocation: "localStorage" }
+    });
+  } catch (e) { show("Sign-in problem: " + e.message); return; }
+  var started = false;
+  function start() {
+    if (started) return; started = true;
     pca.initialize().then(function () { return pca.handleRedirectPromise(); }).then(function (r) {
       if (r) { send({ token: r.accessToken, exp: r.expiresOn.getTime() }); return; }
       var acc = pca.getAllAccounts()[0];
-      if (!acc) { pca.loginRedirect({ scopes: scopes }); return; }
+      if (!acc) return pca.loginRedirect({ scopes: scopes });
       return pca.acquireTokenSilent({ scopes: scopes, account: acc })
         .then(function (t) { send({ token: t.accessToken, exp: t.expiresOn.getTime() }); })
-        .catch(function () { pca.acquireTokenRedirect({ scopes: scopes, account: acc }); });
-    }).catch(function (e) { send({ error: (e && e.message) || "Sign-in failed" }); });
-  });
+        .catch(function () { return pca.acquireTokenRedirect({ scopes: scopes, account: acc }); });
+    }).catch(function (e) { send({ error: (e && (e.errorCode || e.message)) || "Sign-in failed" }); });
+  }
+  try { Office.onReady(start); } catch (e) { /* use the timer below */ }
+  setTimeout(start, 3000);   // in case Office never reports ready
+  setTimeout(function () { if (!done && location.hostname.indexOf("github.io") >= 0) show("Still signing in… If nothing happens, close this window and send a screenshot."); }, 20000);
 })();
 </script>
 </body>
