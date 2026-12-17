@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Team Time Tracker</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<script src="lib/msal-browser.min.js"></script>
 <style>
   :root { --ink:#1b1f24; --muted:#5f6b7a; --line:#e2e6eb; --accent:#0f6cbd; --accent-dark:#0c5aa0;
           --bg:#ffffff; --soft:#f6f8fa; --green:#1f8a4c; --amber:#b86e00; --amber-bg:#fff6e5; --red:#b42318; }
@@ -107,11 +108,22 @@
     <p class="muted" id="saveMsg"></p>
     <div class="divider"></div>
     <p class="small">You can close this panel. Tracking keeps running in the background while the workbook is open, and stops on its own after 5 minutes without activity. Use Pause for meetings.</p>
+    <p class="small" id="savingTo"></p>
+    <button class="ghost" id="signInBtn2" hidden>Sign in to save</button>
     <p class="err" id="err"></p>
     <p class="small" id="diag"></p>
   </div>
 
   <div id="viewReport" hidden>
+    <p class="card muted" id="modeNote" hidden>This is the log workbook. Time is recorded in the Master Tracker and saved here; create reports from this panel.</p>
+    <div id="reportElsewhere" hidden>
+      <div class="card">
+        <b>Reports are made in the log workbook.</b>
+        <p class="muted">Open <span id="logName">the log workbook</span>, then click Time Tracker there and Create full report.</p>
+        <div class="row"><button id="openLogBtn">Open log workbook</button></div>
+      </div>
+    </div>
+    <div id="reportHere">
     <h4>Period</h4>
     <select id="period">
       <option value="today">Today</option>
@@ -127,6 +139,22 @@
     </div>
     <p class="small">The full report creates a summary tab plus one tab per tracker sheet with time per case.</p>
     <div id="repOut"></div>
+    </div>
+
+    <div id="logBox" hidden>
+      <div class="divider"></div>
+      <h4>Log workbook</h4>
+      <div id="logConnected" hidden>
+        <p class="muted">Time records are saved to a separate workbook. <a href="#" id="changeLog">change</a></p>
+      </div>
+      <div id="logSetup">
+        <p class="small">To keep this workbook untouched, time records can be saved to a separate Excel file. Paste its link (Share &gt; Copy link):</p>
+        <input id="logLinkIn" placeholder="https://…sharepoint.com/…">
+        <div class="row"><button id="connectBtn">Connect</button></div>
+      </div>
+      <div class="row"><button class="ghost" id="signInBtn" hidden>Sign in</button></div>
+      <p class="small" id="logMsg"></p>
+    </div>
 
     <div class="divider"></div>
     <p class="muted"><a href="#" id="labelsLink">Rename activities</a> (saved in this workbook only)</p>
@@ -141,8 +169,9 @@
   </div>
 </div>
 
-<script src="config.js?v=22"></script>
-<script src="core.js?v=22"></script>
-<script src="app.js?v=22"></script>
+<script src="config.js?v=23"></script>
+<script src="cloud.js?v=23"></script>
+<script src="core.js?v=23"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>

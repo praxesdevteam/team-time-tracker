@@ -16,6 +16,13 @@
   };
 
   let user = store.get("ptt_user", null);
+  let mode = "tracker";            // "tracker" (in the Master Tracker) or "log" (in the log workbook)
+  let logLink = "";                // sharing link of the log workbook (saved in the Master Tracker's settings)
+  let logFile = null;              // { driveId, itemId, name, webUrl }
+  let needSignIn = false;
+  const docGet = k => { try { return Office.context.document.settings.get(k); } catch (e) { return null; } };
+  const docSet = (k, v) => new Promise(res => { try { Office.context.document.settings.set(k, v); Office.context.document.settings.saveAsync(() => res()); } catch (e) { res(); } });
+  const cloudOn = () => mode === "tracker" && !!logLink && window.PTTCloud && PTTCloud.ready();
   let tracker = null;
   let buffer = store.get("ptt_buffer", { log: [], items: [], since: 0 });
   let queue = Promise.resolve();
@@ -116,6 +123,33 @@
     const overdue = Date.now() - (buffer.since || 0) > cfg.saveEveryMinutes * 60000;
     if (!force && busy && !overdue) return;     // don't write while someone is mid-task
     const log = buffer.log.slice(), items = buffer.items.slice();
+    if (cloudOn()) {
+      // the separate log workbook: the Master Tracker is not touched
+      try {
+        if (!logFile) logFile = store.get("ptt_logFile_" + logLink, null) || await PTTCloud.resolveLink(logLink);
+        store.set("ptt_logFile_" + logLink, logFile);
+        if (log.length) {
+          await PTTCloud.appendRows(logFile, "TT_Log_" + userKey(), LOG_HDR, LOG_FMT, log);
+          buffer.log.splice(0, log.length);
+          store.set("ptt_buffer", buffer);
+        }
+        if (items.length) {
+          await PTTCloud.appendRows(logFile, "TT_Items_" + userKey(), ITEM_HDR, ITEM_FMT, items);
+          buffer.items.splice(0, items.length);
+        }
+        needSignIn = false;
+      } catch (e) {
+        needSignIn = /sign in/i.test(e.message) || e.status === 401;
+        lastError = needSignIn ? "Not signed in yet: your time is kept on this computer until you sign in." : "Could not save to the log workbook (" + e.message + "). Your time is kept on this computer and will be saved later.";
+        store.set("ptt_buffer", buffer);
+        return;
+      }
+      buffer.since = buffer.log.length || buffer.items.length ? Date.now() : 0;
+      store.set("ptt_buffer", buffer);
+      store.set("ptt_lastSave", Date.now());
+      lastError = "";
+      return;
+    }
     if (log.length) {
       await Excel.run(ctx => appendRows(ctx, "TT_Log_" + userKey(), LOG_HDR, LOG_FMT, log));
       buffer.log.splice(0, log.length);
@@ -219,8 +253,11 @@
     const ls = store.get("ptt_lastSave", 0);
     $("saved").textContent = ls ? new Date(ls).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "not yet";
     $("pending").textContent = buffer.log.length + buffer.items.length;
-    $("err").textContent = lastError ? "Problem: " + lastError : "";
-    $("diag").textContent = "Clicks seen " + diag.events + (diag.timeouts ? " · delays " + diag.timeouts : "") + " · version 22";
+    $("err").textContent = lastError ? (needSignIn ? lastError : "Problem: " + lastError) : "";
+    $("savingTo").textContent = cloudOn() ? "Saving to the log workbook" + (logFile ? " (" + logFile.name + ")" : "") : "Saving inside this workbook";
+    $("signInBtn2").hidden = !needSignIn;
+    renderLog();
+    $("diag").textContent = "Clicks seen " + diag.events + (diag.timeouts ? " · delays " + diag.timeouts : "") + " · version 23";
   }
 
 
@@ -565,6 +602,14 @@
       wss.load("items/name,items/visibility");
       await ctx.sync();
       trackerSheets = wss.items.filter(w => !w.name.startsWith("TT_") && w.visibility === "Visible").map(w => w.name);
+      if (mode === "log") {
+        const info = ctx.workbook.worksheets.getItemOrNullObject("TT_Info");
+        await ctx.sync();
+        if (!info.isNullObject) {
+          const rg = info.getRange("A4:A30"); rg.load("values"); await ctx.sync();
+          trackerSheets = rg.values.map(r => String(r[0] || "").trim()).filter(Boolean);
+        }
+      }
     });
     Object.keys(cases).forEach(sn => { if (!trackerSheets.includes(sn)) trackerSheets.push(sn); });
     const kept = await readConfirmed(trackerSheets);
@@ -819,6 +864,56 @@
     render();
   }
 
+  // ---------- log workbook (separate file) ----------
+  async function trackerSheetNames() {
+    let names = [];
+    await Excel.run(async ctx => {
+      const wss = ctx.workbook.worksheets; wss.load("items/name,items/visibility"); await ctx.sync();
+      names = wss.items.filter(w => !w.name.startsWith("TT_") && w.visibility === "Visible").map(w => w.name);
+    });
+    return names;
+  }
+  async function connectLog() {
+    const link = $("logLinkIn").value.trim();
+    if (!/^https:\/\//.test(link)) { $("logMsg").textContent = "Paste the link from Share > Copy link in the log workbook."; return; }
+    $("logMsg").textContent = "Connecting…";
+    try {
+      await PTTCloud.getToken(true);
+      const f = await PTTCloud.resolveLink(link);
+      await PTTCloud.writeInfo(f, await trackerSheetNames());
+      logLink = link; logFile = f;
+      store.set("ptt_logFile_" + link, f);
+      await docSet("ptt_logLink", link);
+      needSignIn = false; lastError = "";
+      $("logMsg").textContent = "Connected to " + f.name + ". Time records will now be saved there.";
+      enqueue(() => save(true));
+    } catch (e) {
+      $("logMsg").textContent = "Could not connect: " + e.message;
+    }
+    renderLog();
+  }
+  async function signIn() {
+    $("logMsg").textContent = "Signing in…";
+    try { await PTTCloud.getToken(true); needSignIn = false; lastError = ""; $("logMsg").textContent = "Signed in."; enqueue(() => save(true)); }
+    catch (e) { $("logMsg").textContent = "Sign-in did not work: " + e.message; }
+    renderLog();
+  }
+  function renderLog() {
+    if (mode !== "tracker") return;
+    const has = !!logLink, cloudReady = window.PTTCloud && PTTCloud.ready();
+    $("logBox").hidden = !cloudReady;
+    $("logConnected").hidden = !has;
+    $("logSetup").hidden = has;
+    $("signInBtn").hidden = !needSignIn;
+    $("reportHere").hidden = has && cloudReady;
+    $("reportElsewhere").hidden = !(has && cloudReady);
+    if (has && logFile) $("logName").textContent = logFile.name;
+  }
+  function openLog() {
+    const u = (logFile && logFile.webUrl) || logLink;
+    try { Office.context.ui.openBrowserWindow(u); } catch (e) { window.open(u, "_blank"); }
+  }
+
   // ---------- page wiring ----------
   Office.onReady(info => {
     if (info.host !== Office.HostType.Excel) { document.body.textContent = "This add-in only works in Excel."; return; }
@@ -868,7 +963,31 @@
     $("tabTrack").onclick = () => { $("viewTrack").hidden = false; $("viewReport").hidden = true; $("tabTrack").className = "tab sel"; $("tabReport").className = "tab"; };
     $("tabReport").onclick = () => { $("viewTrack").hidden = true; $("viewReport").hidden = false; $("tabTrack").className = "tab"; $("tabReport").className = "tab sel"; };
     $("changeName").onclick = () => { $("main").hidden = true; $("setup").hidden = false; $("nameIn").value = user || ""; };
-    if (user) start().catch(e => { lastError = e.message; render(); });
-    else $("setup").hidden = false;
+    $("connectBtn").onclick = () => connectLog();
+    $("signInBtn").onclick = () => signIn();
+    $("signInBtn2").onclick = () => signIn();
+    $("openLogBtn").onclick = () => openLog();
+    $("changeLog").onclick = e => { e.preventDefault(); $("logSetup").hidden = false; $("logLinkIn").value = logLink; };
+    (async () => {
+      // the log workbook has a TT_Info tab: there the panel only makes reports
+      try {
+        await Excel.run(async ctx => {
+          const info = ctx.workbook.worksheets.getItemOrNullObject("TT_Info"); await ctx.sync();
+          if (!info.isNullObject) mode = "log";
+        });
+      } catch (e) { /* stay in tracker mode */ }
+      if (mode === "log") {
+        $("setup").hidden = true; $("main").hidden = false; $("who").textContent = user || "";
+        $("tabTrack").hidden = true; $("viewTrack").hidden = true; $("viewReport").hidden = false; $("tabReport").className = "tab sel";
+        $("logBox").hidden = true; $("reportElsewhere").hidden = true; $("reportHere").hidden = false;
+        $("modeNote").hidden = false;
+        return;
+      }
+      logLink = docGet("ptt_logLink") || "";
+      if (logLink) logFile = store.get("ptt_logFile_" + logLink, null);
+      renderLog();
+      if (user) start().catch(e => { lastError = e.message; render(); });
+      else $("setup").hidden = false;
+    })();
   });
 })();

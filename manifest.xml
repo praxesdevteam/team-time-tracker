@@ -8,16 +8,16 @@
            xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides"
            xsi:type="TaskPaneApp">
   <Id>353738fb-6370-4305-bfd6-1979b621246e</Id>
-  <Version>1.1.0.0</Version>
+  <Version>1.2.0.0</Version>
   <ProviderName>Team</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
   <DisplayName DefaultValue="Team Time Tracker"/>
   <Description DefaultValue="Estimates time spent per record in a shared workbook. Records the record ID and timing only, never cell contents."/>
-  <IconUrl DefaultValue="https://zarin-d.github.io/team-time-tracker/assets/icon-32.png"/>
-  <HighResolutionIconUrl DefaultValue="https://zarin-d.github.io/team-time-tracker/assets/icon-64.png"/>
-  <SupportUrl DefaultValue="https://zarin-d.github.io/team-time-tracker/"/>
+  <IconUrl DefaultValue="https://praxesdevteam.github.io/team-time-tracker/assets/icon-32.png"/>
+  <HighResolutionIconUrl DefaultValue="https://praxesdevteam.github.io/team-time-tracker/assets/icon-64.png"/>
+  <SupportUrl DefaultValue="https://praxesdevteam.github.io/team-time-tracker/"/>
   <AppDomains>
-    <AppDomain>https://zarin-d.github.io</AppDomain>
+    <AppDomain>https://praxesdevteam.github.io</AppDomain>
   </AppDomains>
   <Hosts>
     <Host Name="Workbook"/>
@@ -29,7 +29,7 @@
     </Sets>
   </Requirements>
   <DefaultSettings>
-    <SourceLocation DefaultValue="https://zarin-d.github.io/team-time-tracker/taskpane.html"/>
+    <SourceLocation DefaultValue="https://praxesdevteam.github.io/team-time-tracker/taskpane.html"/>
   </DefaultSettings>
   <Permissions>ReadWriteDocument</Permissions>
   <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
@@ -73,13 +73,13 @@
     </Hosts>
     <Resources>
       <bt:Images>
-        <bt:Image id="Icon.16" DefaultValue="https://zarin-d.github.io/team-time-tracker/assets/icon-16.png"/>
-        <bt:Image id="Icon.32" DefaultValue="https://zarin-d.github.io/team-time-tracker/assets/icon-32.png"/>
-        <bt:Image id="Icon.80" DefaultValue="https://zarin-d.github.io/team-time-tracker/assets/icon-80.png"/>
+        <bt:Image id="Icon.16" DefaultValue="https://praxesdevteam.github.io/team-time-tracker/assets/icon-16.png"/>
+        <bt:Image id="Icon.32" DefaultValue="https://praxesdevteam.github.io/team-time-tracker/assets/icon-32.png"/>
+        <bt:Image id="Icon.80" DefaultValue="https://praxesdevteam.github.io/team-time-tracker/assets/icon-80.png"/>
       </bt:Images>
       <bt:Urls>
-        <bt:Url id="Taskpane.Url" DefaultValue="https://zarin-d.github.io/team-time-tracker/taskpane.html"/>
-        <bt:Url id="Commands.Url" DefaultValue="https://zarin-d.github.io/team-time-tracker/commands.html"/>
+        <bt:Url id="Taskpane.Url" DefaultValue="https://praxesdevteam.github.io/team-time-tracker/taskpane.html"/>
+        <bt:Url id="Commands.Url" DefaultValue="https://praxesdevteam.github.io/team-time-tracker/commands.html"/>
       </bt:Urls>
       <bt:ShortStrings>
         <bt:String id="Group.Label" DefaultValue="Time Tracker"/>

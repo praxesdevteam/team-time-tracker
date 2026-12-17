@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in – Team Time Tracker</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<script src="lib/msal-browser.min.js"></script>
+<script src="config.js?v=23"></script>
+<style>body{font:14px "Segoe UI",system-ui,sans-serif;color:#1b1f24;margin:24px}</style>
+</head>
+<body>
+<p id="msg">Signing in…</p>
+<script>
+(function () {
+  var c = window.PTT_CONFIG.cloud, scopes = ["Files.ReadWrite.All", "User.Read"];
+  function send(o) {
+    try { Office.context.ui.messageParent(JSON.stringify(o)); }
+    catch (e) { document.getElementById("msg").textContent = "Signed in. You can close this window."; }
+  }
+  var pca = new msal.PublicClientApplication({
+    auth: { clientId: c.clientId, authority: "https://login.microsoftonline.com/" + c.tenantId,
+            redirectUri: location.origin + location.pathname },
+    cache: { cacheLocation: "localStorage" }
+  });
+  Office.onReady(function () {
+    pca.initialize().then(function () { return pca.handleRedirectPromise(); }).then(function (r) {
+      if (r) { send({ token: r.accessToken, exp: r.expiresOn.getTime() }); return; }
+      var acc = pca.getAllAccounts()[0];
+      if (!acc) { pca.loginRedirect({ scopes: scopes }); return; }
+      return pca.acquireTokenSilent({ scopes: scopes, account: acc })
+        .then(function (t) { send({ token: t.accessToken, exp: t.expiresOn.getTime() }); })
+        .catch(function () { pca.acquireTokenRedirect({ scopes: scopes, account: acc }); });
+    }).catch(function (e) { send({ error: (e && e.message) || "Sign-in failed" }); });
+  });
+})();
+</script>
+</body>
+</html>

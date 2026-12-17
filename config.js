@@ -4,6 +4,13 @@
 //  Column letters match the tracking workbook.
 // =====================================================================
 window.PTT_CONFIG = {
+  // Microsoft 365 app registration, used to save time records to a separate log workbook.
+  // These are identifiers, not passwords.
+  cloud: {
+    clientId: "97b22b9e-def4-4f31-94d4-aa93f8a66845",
+    tenantId: "e6c10e31-bd83-4ef7-b0d6-db89432f7a4c"
+  },
+
   // First row that holds real records (rows above are headings)
   dataStartRow: 5,
 
