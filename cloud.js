@@ -114,13 +114,10 @@
     for (const t of tries) { try { await graph(t[0], t[1], t[2]); } catch (e) { /* looks only */ } }
   }
 
-  // make sure a tab exists and is visible
+  // make sure a tab exists (raw record tabs are created hidden)
   async function ensureSheet(f, name, hdr) {
     try {
       const ws = await graph("GET", sheetPath(f, name) + "?$select=name,visibility");
-      if (ws && ws.visibility && ws.visibility !== "Visible") {
-        try { await graph("PATCH", sheetPath(f, name), { visibility: "Visible" }); } catch (e) { /* ignore */ }
-      }
       return false;
     } catch (e) {
       if (e.status !== 404) throw e;
@@ -128,6 +125,7 @@
       if (hdr) {
         await graph("PATCH", sheetPath(f, name) + "/range(address='A1:" + colLetter(hdr.length) + "1')", { values: [hdr] });
         await styleSheet(f, name, hdr.length);
+        try { await graph("PATCH", sheetPath(f, name), { visibility: "Hidden" }); } catch (e) { /* ignore */ }
       }
       return true;
     }

@@ -257,7 +257,7 @@
     $("savingTo").textContent = cloudOn() ? "Saving to the log workbook" + (logFile ? " (" + logFile.name + ")" : "") : "Saving inside this workbook";
     $("signInBtn2").hidden = !needSignIn;
     renderLog();
-    $("diag").textContent = "Clicks seen " + diag.events + (diag.timeouts ? " · delays " + diag.timeouts : "") + " · version 25";
+    $("diag").textContent = "Clicks seen " + diag.events + (diag.timeouts ? " · delays " + diag.timeouts : "") + " · version 26";
   }
 
 
@@ -309,6 +309,7 @@
       rows.map(r => "<tr>" + r.map(c => "<td>" + esc(c) + "</td>").join("") + "</tr>").join("") + "</table>";
   }
   const mn = m => Math.round((m || 0) * 10) / 10;   // minutes, 1 decimal
+  const ex = m => Math.round((m || 0) * 10000) / 10000;   // exact minutes (cells show 1 decimal)
   const hm = m => { m = Math.round(m || 0); return Math.floor(m / 60) + "h " + (m % 60) + "m"; };
   const sortDesc = o => Object.entries(o).sort((a, b) => b[1] - a[1]);
   const pct = (m, t) => t ? Math.round(m / t * 100) + "%" : "";
@@ -591,7 +592,7 @@
     return all;
   }
 
-  // log workbook: TT_ record tabs visible and tidy, TT_Info readable
+  // log workbook: raw TT_ record tabs tidy and hidden, TT_Info readable
   async function tidyLogWorkbook() {
     await Excel.run(async ctx => {
       const wss = ctx.workbook.worksheets; wss.load("items/name"); await ctx.sync();
@@ -606,7 +607,7 @@
         }
         const hdr = n.startsWith("TT_Log_") ? LOG_HDR : n.startsWith("TT_Items_") ? ITEM_HDR : null;
         if (!hdr) continue;
-        ws.visibility = Excel.SheetVisibility.visible;
+        ws.visibility = Excel.SheetVisibility.hidden;
         const cols = ws.getRangeByIndexes(0, 0, 1, hdr.length).getEntireColumn();
         cols.format.columnWidth = 95; cols.format.font.name = "Calibri"; cols.format.font.size = 11;
         cols.format.horizontalAlignment = "Left";
@@ -676,8 +677,8 @@
 
       const tTotal = r;
       r = writeTable(ws, r, "Total time", ["", "Minutes", "Hours", "Notes"], [
-        ["In the tracker", mn(R.totalMins - R.outsideMins), hm(R.totalMins - R.outsideMins), ""],
-        ["Outside the tracker (estimated)", mn(R.outsideMins), hm(R.outsideMins), ""],
+        ["In the tracker", ex(R.totalMins - R.outsideMins), hm(R.totalMins - R.outsideMins), ""],
+        ["Outside the tracker (estimated)", ex(R.outsideMins), hm(R.outsideMins), ""],
         ["Staff adjustments (+/−)", mn(A.delta), (A.delta < 0 ? "−" : "") + hm(Math.abs(A.delta)),
           A.nAdjusted ? A.nAdjusted + " adjusted " + (A.nAdjusted === 1 ? "entry" : "entries") + " in the daily timesheet" : ""],
         ["Final total", mn(A.final), hm(A.final), ""]
@@ -688,9 +689,9 @@
       const actRows = Object.keys(A.byAct).filter(a => A.byAct[a].final || A.byAct[a].tool)
         .sort((x, y) => A.byAct[y].final - A.byAct[x].final)
         .map(a => { const b = A.byAct[a];
-          return [L(a), ...allPeople.map(p => mn((A.byEmpAct[p] || {})[a])), mn(b.tool), b.delta ? mn(b.delta) : "", mn(b.final),
+          return [L(a), ...allPeople.map(p => ex((A.byEmpAct[p] || {})[a])), ex(b.tool), b.delta ? mn(b.delta) : "", mn(b.final),
                   A.final ? b.final / A.final : 0, notesText(b.notes)]; });
-      actRows.push(["Total", ...allPeople.map(p => mn(A.byEmp[p])), mn(A.tool), A.delta ? mn(A.delta) : "", mn(A.final), 1, ""]);
+      actRows.push(["Total", ...allPeople.map(p => ex(A.byEmp[p])), ex(A.tool), A.delta ? mn(A.delta) : "", mn(A.final), 1, ""]);
       const tAct = r, actLabels = actRows.slice(0, -1).map(x => x[0]);
       r = writeTable(ws, r, "Time by activity (minutes)",
         ["Activity", ...allPeople, "Tool minutes", "Staff adjustments", "Final minutes", "% of time", "Notes"], actRows,
@@ -700,14 +701,14 @@
       const tWork = r;
       r = writeTable(ws, r, "Work done",
         ["Work", "Number done", "Tool minutes", "Staff adjustments", "Final minutes", "Average minutes each", "Notes"],
-        A.summary.map(x => [L(x.label), x.count, mn(x.tool), x.delta ? mn(x.delta) : "", mn(x.final), x.avg === null ? "" : mn(x.avg), notesText(x.notes)]),
+        A.summary.map(x => [L(x.label), x.count, ex(x.tool), x.delta ? mn(x.delta) : "", mn(x.final), x.avg === null ? "" : mn(x.avg), notesText(x.notes)]),
         { numCols: [2, 3, 4, 5], textCols: [6], note: "Calculated from the daily timesheet below. Average minutes each = final minutes ÷ number done." });
 
       // daily timesheet: the place to type corrections
       const SPARE_DAYS = 5;
-      const dRows = A.rows.map(x => [x.d, x.p, L(x.a), x.tool ? mn(x.tool) : "", x.adj === "" ? "" : x.adj, x.note || "", ""]);
+      const dRows = A.rows.map(x => [x.d, x.p, L(x.a), x.tool ? ex(x.tool) : "", x.adj === "" ? "" : x.adj, x.note || "", ""]);
       for (let i = 0; i < SPARE_DAYS; i++) dRows.push(["", "", "", "", "", "", ""]);
-      const dTot = ["Total", "", "", mn(A.tool), "", "", ""];
+      const dTot = ["Total", "", "", ex(A.tool), "", "", ""];
       const dTitle = r;
       r = writeTable(ws, r, "Daily timesheet (minutes)",
         ["Date", "Person", "Activity", "Tool minutes", "Adjusted minutes", "Notes", "Final minutes"], dRows.concat([dTot]),
@@ -848,11 +849,14 @@
         ws.getRangeByIndexes(top + 1 + n, 3, 1, 1).formulas = [['=IF(COUNT(D' + first + ':D' + last + ')=0,"",SUM(D' + first + ':D' + last + '))']];
         ws.getRangeByIndexes(top + 1 + n, 5, 1, 2).formulas = [['=SUM(F' + first + ':F' + last + ')', '=SUM(G' + first + ':G' + last + ')']];
         ws.getRangeByIndexes(top + 1 + n, 5, 1, 2).numberFormat = [["0.0", "0"]];
-        setWidths(ws, head.length, ["File ID", "Total"], 105, { 4: 240 });
+        const wide = { 0: 95, 1: 105, 2: 105, 3: 105, 4: 240, 5: 100, 6: 100 };
+        usedActs.forEach((_, i) => { wide[7 + i] = 120; });
+        wide[7 + usedActs.length] = 90; wide[8 + usedActs.length] = 150; wide[9 + usedActs.length] = 150;
+        for (let c = 0; c < head.length; c++) ws.getRangeByIndexes(0, c, 1, 1).getEntireColumn().format.columnWidth = wide[c] || 105;
         ws.getRange("A1:A3").format.wrapText = false;
         await ctx.sync();
         fitRows();
-        ws.freezePanes.freezeAt(ws.getRange("A1:A" + (top + 1)));
+        ws.freezePanes.freezeRows(top + 1);
         await ctx.sync();
       });
     }
